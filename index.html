@@ -31,26 +31,14 @@
       </div>
     </aside>
 
-    <!-- Mobile top bar -->
-    <div class="mobile-topbar">
-      <div class="mobile-logo">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
-          <path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
-          <path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
-        </svg>
-        <span>SPK Hybrid RF-TOPSIS</span>
-      </div>
-      <button class="menu-toggle" id="menuToggle" aria-label="Buka menu">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
-      </button>
-    </div>
+    <!-- Backdrop gelap untuk layar sempit -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
 
     <!-- Main content -->
     <main class="main">
       <header class="topbar">
         <div class="topbar-left">
-          <button class="btn-sidebar-toggle" onclick="toggleSidebar()" title="Tampilkan / Sembunyikan Menu" aria-label="Tampilkan atau sembunyikan menu">
+          <button class="btn-sidebar-toggle" id="menuToggle" title="Tampilkan / Sembunyikan Menu" aria-label="Tampilkan atau sembunyikan menu">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
               <line x1="8" x2="21" y1="6" y2="6"/>
               <line x1="8" x2="21" y1="12" y2="12"/>

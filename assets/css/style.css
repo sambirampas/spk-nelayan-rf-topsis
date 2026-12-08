@@ -900,13 +900,33 @@ tr:hover td { background: var(--muted); }
   outline-offset: 2px;
 }
 
-/* ===== COLLAPSIBLE SIDEBAR (DESKTOP & RESPONSIVE) ===== */
-.sidebar {
-  transition: width 0.25s var(--ease-smooth), transform 0.25s var(--ease-smooth), opacity 0.2s var(--ease-smooth);
-  overflow: hidden;
-  flex-shrink: 0;
+/* ===== UNIFIED RESPONSIVE SIDEBAR (DESKTOP & MOBILE) ===== */
+.mobile-topbar {
+  display: none !important;
 }
-@media (min-width: 769px) {
+.main {
+  padding-top: 0 !important;
+}
+.sidebar {
+  width: 280px;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: width 0.25s var(--ease-smooth), transform 0.25s var(--ease-smooth), opacity 0.2s var(--ease-smooth);
+}
+.sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 998;
+}
+.sidebar-backdrop.show {
+  display: block;
+}
+
+/* Desktop (> 900px): sidebar bisa dilipat mulus */
+@media (min-width: 901px) {
   .sidebar.collapsed {
     width: 0 !important;
     min-width: 0 !important;
@@ -914,7 +934,30 @@ tr:hover td { background: var(--muted); }
     opacity: 0;
     pointer-events: none;
   }
+  .sidebar-backdrop {
+    display: none !important;
+  }
 }
+
+/* Tablet & HP (<= 900px): sidebar otomatis tersembunyi jadi drawer melayang */
+@media (max-width: 900px) {
+  .sidebar {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    width: 280px !important;
+    z-index: 999;
+    transform: translateX(-100%);
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    box-shadow: var(--shadow-lg);
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+}
+
 .topbar-left {
   display: flex;
   align-items: center;

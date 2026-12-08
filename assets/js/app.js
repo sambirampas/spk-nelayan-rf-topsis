@@ -149,24 +149,22 @@ function setView(view) {
   var titles = { dashboard: "Dashboard", data: "Data Nelayan", klasifikasi: "Klasifikasi Random Forest", ranking: "Perankingan TOPSIS", laporan: "Laporan Distribusi" };
   document.getElementById("viewTitle").textContent = titles[view];
   document.getElementById("sidebar").classList.remove("open");
+  var backdrop = document.getElementById("sidebarBackdrop");
+  if (backdrop) backdrop.classList.remove("show");
   render();
 }
 
 function toggleSidebar() {
   var sidebar = document.getElementById("sidebar");
-  if (window.innerWidth <= 768) {
-    sidebar.classList.toggle("open");
+  var backdrop = document.getElementById("sidebarBackdrop");
+  if (window.innerWidth <= 900) {
+    var isOpen = sidebar.classList.toggle("open");
+    if (backdrop) backdrop.classList.toggle("show", isOpen);
   } else {
     sidebar.classList.toggle("collapsed");
   }
 }
 
-function toggleTheme() {
-  var current = document.documentElement.getAttribute("data-theme");
-  var next = current === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
-  try { localStorage.setItem("spk-theme", next); } catch (e) {}
-}
 function closeModal() { document.getElementById("modalBackdrop").style.display = "none"; }
 
 function showToast(msg, type) {
