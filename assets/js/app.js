@@ -1,6 +1,6 @@
 /* ========================================
    app.js — Logika aplikasi utama
-   State management + localStorage + CSV Import/Export + RF Config + TOPSIS Export + PNG Chart Download + Responsive Sidebar
+   State management + localStorage + CSV Import/Export + RF Config + TOPSIS Export + PNG Chart Download + Responsive Sidebar + Custom Pop-up Cards
    ======================================== */
 
 "use strict";
@@ -81,6 +81,8 @@ function iconTarget(s) { s = s || 18; return '<svg width="' + s + '" height="' +
 function iconList(s) { s = s || 18; return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>'; }
 function iconSearch(s) { s = s || 16; return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>'; }
 function iconInfo(s) { s = s || 14; return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>'; }
+function iconTrash(s) { s = s || 26; return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>'; }
+function iconAlert(s) { s = s || 26; return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>'; }
 
 /* ===== NAV ITEMS ===== */
 var NAV_ITEMS = [
@@ -138,6 +140,11 @@ function init() {
       });
     }
 
+    // Tutup pop-up card dengan tombol Escape
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") closeModal();
+    });
+
     // Rapikan state sidebar saat ukuran layar berubah
     window.addEventListener("resize", function () {
       var sidebar = document.getElementById("sidebar");
@@ -155,7 +162,7 @@ function init() {
   }
 }
 
-/* ===== NAVIGATION ===== */
+/* ===== NAVIGATION & MODAL HELPERS ===== */
 function setView(view) {
   state.view = view;
   state.dataPage = 1;
@@ -191,7 +198,20 @@ function toggleTheme() {
   try { localStorage.setItem("spk-theme", next); } catch (e) {}
 }
 
-function closeModal() { document.getElementById("modalBackdrop").style.display = "none"; }
+function openModal(htmlContent, isCompact) {
+  var modalEl = document.getElementById("modal");
+  var backdropEl = document.getElementById("modalBackdrop");
+  modalEl.className = isCompact ? "modal modal-confirm" : "modal";
+  modalEl.innerHTML = htmlContent;
+  backdropEl.style.display = "flex";
+  document.body.classList.add("modal-open");
+}
+
+function closeModal() {
+  var backdropEl = document.getElementById("modalBackdrop");
+  if (backdropEl) backdropEl.style.display = "none";
+  document.body.classList.remove("modal-open");
+}
 
 function showToast(msg, type) {
   type = type || "info";
@@ -660,7 +680,9 @@ window.openDetailModal = openDetailModal;
 window.openFormModal = openFormModal;
 window.submitForm = submitForm;
 window.deleteNelayan = deleteNelayan;
+window.confirmDeleteNelayan = confirmDeleteNelayan;
 window.resetData = resetData;
+window.executeResetData = executeResetData;
 window.exportCSV = exportCSV;
 window.exportTopsisCSV = exportTopsisCSV;
 window.downloadWeightsChartPNG = downloadWeightsChartPNG;
@@ -851,8 +873,8 @@ function openDetailModal(id) {
   var rows = [["NIK", n.nik], ["Usia", n.usia + " th"], ["Jenis Kelamin", n.jenisKelamin], ["Kabupaten", n.kabupaten], ["Kecamatan", n.kecamatan], ["Desa", n.desa], ["Kategori 3T", n.kategori3T], ["Jenis Kapal", n.jenisKapal], ["Ukuran Kapal", n.ukuranKapalGT + " GT"], ["Tanggungan", n.jumlahTanggungan + " org"], ["Pendapatan", formatRupiah(n.pendapatanBulanan)], ["Tangkapan", formatNumber(n.jumlahTangkapanBulan) + " kg/bln"], ["Riwayat Bantuan", n.riwayatBantuan ? "Pernah" : "Belum"], ["Kepemilikan Rumah", n.kepemilikanRumah], ["Kepemilikan Alat", n.kepemilikanAlat], ["Tahun Data", n.tahunData]];
   var rowsHtml = "";
   for (var i = 0; i < rows.length; i++) rowsHtml += '<div style="padding:8px;border:1px solid var(--border);border-radius:6px;"><div style="font-size:10px;color:var(--muted-fg);">' + rows[i][0] + '</div><div style="font-size:13px;font-weight:500;margin-top:2px;word-break:break-word;">' + rows[i][1] + '</div></div>';
-  document.getElementById("modal").innerHTML = '<div class="modal-header"><h3 class="modal-title">Detail Nelayan</h3><button class="modal-close" onclick="closeModal()">✕</button></div><div class="modal-body"><div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;"><div style="width:48px;height:48px;border-radius:50%;background:var(--primary);color:var(--primary-fg);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;">' + n.nama.charAt(0) + '</div><div><h4 style="font-size:16px;font-weight:600;">' + escapeHtml(n.nama) + '</h4><p style="font-size:11px;color:var(--muted-fg);font-family:monospace;">' + n.id + '</p></div></div><div style="text-align:center;margin-bottom:16px;"><span class="badge ' + (n.labelManual === "Layak" ? "badge-success" : "") + '" style="padding:6px 16px;font-size:13px;">Status Manual DKP: ' + n.labelManual + '</span></div><div class="form-grid">' + rowsHtml + '</div></div><div class="modal-footer"><button class="btn" onclick="closeModal()">Tutup</button><button class="btn btn-primary" onclick="closeModal();openFormModal(\'' + n.id + '\')">Edit</button></div>';
-  document.getElementById("modalBackdrop").style.display = "flex";
+  var html = '<div class="modal-header"><h3 class="modal-title">Detail Nelayan</h3><button class="modal-close" onclick="closeModal()" aria-label="Tutup">✕</button></div><div class="modal-body"><div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;"><div style="width:48px;height:48px;border-radius:50%;background:var(--primary);color:var(--primary-fg);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;">' + n.nama.charAt(0) + '</div><div><h4 style="font-size:16px;font-weight:600;">' + escapeHtml(n.nama) + '</h4><p style="font-size:11px;color:var(--muted-fg);font-family:monospace;">' + n.id + '</p></div></div><div style="text-align:center;margin-bottom:16px;"><span class="badge ' + (n.labelManual === "Layak" ? "badge-success" : "") + '" style="padding:6px 16px;font-size:13px;">Status Manual DKP: ' + n.labelManual + '</span></div><div class="form-grid">' + rowsHtml + '</div></div><div class="modal-footer"><button class="btn" onclick="closeModal()">Tutup</button><button class="btn btn-primary" onclick="openFormModal(\'' + n.id + '\')">Edit Data</button></div>';
+  openModal(html, false);
 }
 
 function openFormModal(id) {
@@ -869,8 +891,31 @@ function openFormModal(id) {
   for (var i = 0; i < KAPAL.length; i++) options.jenisKapal += '<option ' + (n.jenisKapal === KAPAL[i] ? "selected" : "") + '>' + KAPAL[i] + '</option>';
   for (var i = 0; i < RUMAH.length; i++) options.kepemilikanRumah += '<option ' + (n.kepemilikanRumah === RUMAH[i] ? "selected" : "") + '>' + RUMAH[i] + '</option>';
   for (var i = 0; i < ALAT.length; i++) options.kepemilikanAlat += '<option ' + (n.kepemilikanAlat === ALAT[i] ? "selected" : "") + '>' + ALAT[i] + '</option>';
-  document.getElementById("modal").innerHTML = '<div class="modal-header"><h3 class="modal-title">' + (isEdit ? "Edit Nelayan" : "Tambah Nelayan") + '</h3><button class="modal-close" onclick="closeModal()">✕</button></div><div class="modal-body"><form id="nelayanForm" onsubmit="submitForm(event, ' + (id ? "'" + id + "'" : "") + ')"><div class="form-grid"><div class="form-field"><label class="form-label">Nama Lengkap <span class="required">*</span></label><input type="text" class="form-control" name="nama" value="' + escapeHtml(n.nama) + '" required placeholder="cth. Yohanes Bala"></div><div class="form-field"><label class="form-label">NIK</label><input type="text" class="form-control" name="nik" value="' + escapeHtml(n.nik) + '" placeholder="53..."></div><div class="form-field"><label class="form-label">Jenis Kelamin</label><select class="form-control" name="jenisKelamin"><option ' + (n.jenisKelamin === "Laki-laki" ? "selected" : "") + '>Laki-laki</option><option ' + (n.jenisKelamin === "Perempuan" ? "selected" : "") + '>Perempuan</option></select></div><div class="form-field"><label class="form-label">Usia</label><input type="number" class="form-control" name="usia" value="' + n.usia + '"></div><div class="form-field"><label class="form-label">Kabupaten</label><select class="form-control" name="kabupaten">' + options.kabupaten + '</select></div><div class="form-field"><label class="form-label">Kecamatan</label><input type="text" class="form-control" name="kecamatan" value="' + escapeHtml(n.kecamatan) + '"></div><div class="form-field"><label class="form-label">Desa</label><input type="text" class="form-control" name="desa" value="' + escapeHtml(n.desa) + '"></div><div class="form-field"><label class="form-label">Kategori 3T</label><select class="form-control" name="kategori3T"><option ' + (n.kategori3T === "Terdepan" ? "selected" : "") + '>Terdepan</option><option ' + (n.kategori3T === "Terluar" ? "selected" : "") + '>Terluar</option><option ' + (n.kategori3T === "Tertinggal" ? "selected" : "") + '>Tertinggal</option></select></div><div class="form-field"><label class="form-label">Pendapatan Bulanan (Rp)</label><input type="number" class="form-control" name="pendapatanBulanan" value="' + n.pendapatanBulanan + '" step="50000"></div><div class="form-field"><label class="form-label">Jumlah Tangkapan (kg/bln)</label><input type="number" class="form-control" name="jumlahTangkapanBulan" value="' + n.jumlahTangkapanBulan + '"></div><div class="form-field"><label class="form-label">Jenis Kapal</label><select class="form-control" name="jenisKapal">' + options.jenisKapal + '</select></div><div class="form-field"><label class="form-label">Ukuran Kapal (GT)</label><input type="number" class="form-control" name="ukuranKapalGT" value="' + n.ukuranKapalGT + '"></div><div class="form-field"><label class="form-label">Jumlah Tanggungan</label><input type="number" class="form-control" name="jumlahTanggungan" value="' + n.jumlahTanggungan + '"></div><div class="form-field"><label class="form-label">Kepemilikan Rumah</label><select class="form-control" name="kepemilikanRumah">' + options.kepemilikanRumah + '</select></div><div class="form-field"><label class="form-label">Kepemilikan Alat</label><select class="form-control" name="kepemilikanAlat">' + options.kepemilikanAlat + '</select></div><div class="form-field"><label class="form-label">Riwayat Bantuan</label><select class="form-control" name="riwayatBantuan"><option value="false" ' + (!n.riwayatBantuan ? "selected" : "") + '>Belum pernah</option><option value="true" ' + (n.riwayatBantuan ? "selected" : "") + '>Pernah menerima</option></select></div><div class="form-field"><label class="form-label">Label Manual (DKP)</label><select class="form-control" name="labelManual"><option ' + (n.labelManual === "Layak" ? "selected" : "") + '>Layak</option><option ' + (n.labelManual === "Tidak Layak" ? "selected" : "") + '>Tidak Layak</option></select></div></div><div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--border);margin-top:16px;"><button type="button" class="btn" onclick="closeModal()">Batal</button><button type="submit" class="btn btn-primary">' + (isEdit ? "Simpan Perubahan" : "Tambah Data") + '</button></div></form></div>';
-  document.getElementById("modalBackdrop").style.display = "flex";
+  var subtitle = isEdit ? '<div style="font-size:11px;color:var(--muted-fg);margin-top:2px;">' + escapeHtml(n.nama) + ' • ' + n.id + '</div>' : '<div style="font-size:11px;color:var(--muted-fg);margin-top:2px;">Lengkapi data nelayan wilayah 3T NTT</div>';
+  var html = '<div class="modal-header"><div><h3 class="modal-title">' + (isEdit ? "Edit Data Nelayan" : "Tambah Data Nelayan") + '</h3>' + subtitle + '</div><button class="modal-close" onclick="closeModal()" aria-label="Tutup">✕</button></div>'
+    + '<form id="nelayanForm" onsubmit="submitForm(event, ' + (id ? "'" + id + "'" : "") + ')" style="display:flex;flex-direction:column;min-height:0;flex:1;">'
+    + '<div class="modal-body"><div class="form-grid">'
+    + '<div class="form-field"><label class="form-label">Nama Lengkap <span class="required">*</span></label><input type="text" class="form-control" name="nama" value="' + escapeHtml(n.nama) + '" required placeholder="cth. Yohanes Bala"></div>'
+    + '<div class="form-field"><label class="form-label">NIK</label><input type="text" class="form-control" name="nik" value="' + escapeHtml(n.nik) + '" placeholder="53..."></div>'
+    + '<div class="form-field"><label class="form-label">Jenis Kelamin</label><select class="form-control" name="jenisKelamin"><option ' + (n.jenisKelamin === "Laki-laki" ? "selected" : "") + '>Laki-laki</option><option ' + (n.jenisKelamin === "Perempuan" ? "selected" : "") + '>Perempuan</option></select></div>'
+    + '<div class="form-field"><label class="form-label">Usia</label><input type="number" class="form-control" name="usia" value="' + n.usia + '"></div>'
+    + '<div class="form-field"><label class="form-label">Kabupaten</label><select class="form-control" name="kabupaten">' + options.kabupaten + '</select></div>'
+    + '<div class="form-field"><label class="form-label">Kecamatan</label><input type="text" class="form-control" name="kecamatan" value="' + escapeHtml(n.kecamatan) + '"></div>'
+    + '<div class="form-field"><label class="form-label">Desa</label><input type="text" class="form-control" name="desa" value="' + escapeHtml(n.desa) + '"></div>'
+    + '<div class="form-field"><label class="form-label">Kategori 3T</label><select class="form-control" name="kategori3T"><option ' + (n.kategori3T === "Terdepan" ? "selected" : "") + '>Terdepan</option><option ' + (n.kategori3T === "Terluar" ? "selected" : "") + '>Terluar</option><option ' + (n.kategori3T === "Tertinggal" ? "selected" : "") + '>Tertinggal</option></select></div>'
+    + '<div class="form-field"><label class="form-label">Pendapatan Bulanan (Rp)</label><input type="number" class="form-control" name="pendapatanBulanan" value="' + n.pendapatanBulanan + '" step="50000"></div>'
+    + '<div class="form-field"><label class="form-label">Jumlah Tangkapan (kg/bln)</label><input type="number" class="form-control" name="jumlahTangkapanBulan" value="' + n.jumlahTangkapanBulan + '"></div>'
+    + '<div class="form-field"><label class="form-label">Jenis Kapal</label><select class="form-control" name="jenisKapal">' + options.jenisKapal + '</select></div>'
+    + '<div class="form-field"><label class="form-label">Ukuran Kapal (GT)</label><input type="number" class="form-control" name="ukuranKapalGT" value="' + n.ukuranKapalGT + '"></div>'
+    + '<div class="form-field"><label class="form-label">Jumlah Tanggungan</label><input type="number" class="form-control" name="jumlahTanggungan" value="' + n.jumlahTanggungan + '"></div>'
+    + '<div class="form-field"><label class="form-label">Kepemilikan Rumah</label><select class="form-control" name="kepemilikanRumah">' + options.kepemilikanRumah + '</select></div>'
+    + '<div class="form-field"><label class="form-label">Kepemilikan Alat</label><select class="form-control" name="kepemilikanAlat">' + options.kepemilikanAlat + '</select></div>'
+    + '<div class="form-field"><label class="form-label">Riwayat Bantuan</label><select class="form-control" name="riwayatBantuan"><option value="false" ' + (!n.riwayatBantuan ? "selected" : "") + '>Belum pernah</option><option value="true" ' + (n.riwayatBantuan ? "selected" : "") + '>Pernah menerima</option></select></div>'
+    + '<div class="form-field"><label class="form-label">Label Manual (DKP)</label><select class="form-control" name="labelManual"><option ' + (n.labelManual === "Layak" ? "selected" : "") + '>Layak</option><option ' + (n.labelManual === "Tidak Layak" ? "selected" : "") + '>Tidak Layak</option></select></div>'
+    + '</div></div>'
+    + '<div class="modal-footer"><button type="button" class="btn" onclick="closeModal()">Batal</button><button type="submit" class="btn btn-primary">' + (isEdit ? "Simpan Perubahan" : "Tambah Data") + '</button></div>'
+    + '</form>';
+  openModal(html, false);
 }
 
 function submitForm(e, id) {
@@ -892,22 +937,67 @@ function submitForm(e, id) {
 }
 
 function deleteNelayan(id) {
-  if (!confirm("Yakin ingin menghapus nelayan ini?")) return;
+  var target = null;
+  for (var i = 0; i < state.nelayan.length; i++) {
+    if (state.nelayan[i].id === id) { target = state.nelayan[i]; break; }
+  }
+  if (!target) return;
+
+  var html = '<div class="modal-header">'
+    + '<h3 class="modal-title" style="color:var(--danger);">Konfirmasi Hapus Data</h3>'
+    + '<button class="modal-close" onclick="closeModal()" aria-label="Tutup">✕</button>'
+    + '</div>'
+    + '<div class="confirm-body">'
+    + '<div class="confirm-icon danger">' + iconTrash(26) + '</div>'
+    + '<div class="confirm-title">Hapus Data Nelayan Ini?</div>'
+    + '<p class="confirm-desc">Data yang dihapus akan hilang dari daftar tersimpan dan tidak dapat dikembalikan.</p>'
+    + '<div class="confirm-target-box">'
+    + '<div><div style="font-weight:600;font-size:14px;">' + escapeHtml(target.nama) + '</div>'
+    + '<div style="font-size:11px;color:var(--muted-fg);">' + escapeHtml(target.kabupaten) + ' • ' + target.kategori3T + '</div></div>'
+    + '<span class="badge font-mono">' + escapeHtml(target.id) + '</span>'
+    + '</div>'
+    + '</div>'
+    + '<div class="modal-footer">'
+    + '<button class="btn" onclick="closeModal()">Batal</button>'
+    + '<button class="btn btn-danger-solid" onclick="confirmDeleteNelayan(\'' + target.id + '\')">Ya, Hapus Data</button>'
+    + '</div>';
+  openModal(html, true);
+}
+
+function confirmDeleteNelayan(id) {
   var name = "";
   for (var i = 0; i < state.nelayan.length; i++) { if (state.nelayan[i].id === id) { name = state.nelayan[i].nama; break; } }
   state.nelayan = state.nelayan.filter(function (n) { return n.id !== id; });
   saveNelayanToStorage();
-  showToast("Data " + name + " dihapus", "info");
+  closeModal();
+  showToast("Data " + name + " berhasil dihapus", "info");
   render();
 }
 
 function resetData() {
-  if (!confirm("Reset dataset ke 120 nelayan simulasi awal? Data tersimpan & hasil RF/TOPSIS akan direset.")) return;
+  var html = '<div class="modal-header">'
+    + '<h3 class="modal-title">Konfirmasi Reset Dataset</h3>'
+    + '<button class="modal-close" onclick="closeModal()" aria-label="Tutup">✕</button>'
+    + '</div>'
+    + '<div class="confirm-body">'
+    + '<div class="confirm-icon warning">' + iconAlert(26) + '</div>'
+    + '<div class="confirm-title">Kembalikan ke Dataset Awal?</div>'
+    + '<p class="confirm-desc">Seluruh perubahan data lokal, hasil klasifikasi Random Forest, dan perankingan TOPSIS saat ini akan direset ke 120 data simulasi awal.</p>'
+    + '</div>'
+    + '<div class="modal-footer">'
+    + '<button class="btn" onclick="closeModal()">Batal</button>'
+    + '<button class="btn btn-danger-solid" onclick="executeResetData()">Ya, Reset Dataset</button>'
+    + '</div>';
+  openModal(html, true);
+}
+
+function executeResetData() {
   state.nelayan = Data.generateNelayanDataset(120, 42);
   state.rfModel = null; state.rfMetrics = null;
   state.rfPredictions = new Map(); state.rfProbabilities = new Map();
   state.topsisResults = [];
   saveNelayanToStorage();
+  closeModal();
   showToast("Dataset direset ke data simulasi awal", "info");
   render();
 }
