@@ -1,0 +1,3 @@
+# File ini wajib ada di root repo GitHub Pages
+# Berfungsi untuk DISABLE Jekyll processing
+# Tanpa file ini, GitHub Pages kadang mengabaikan file JS tertentu
