@@ -152,7 +152,15 @@ function setView(view) {
   render();
 }
 
-function toggleSidebar() { document.getElementById("sidebar").classList.toggle("open"); }
+function toggleSidebar() {
+  var sidebar = document.getElementById("sidebar");
+  if (window.innerWidth <= 768) {
+    sidebar.classList.toggle("open");
+  } else {
+    sidebar.classList.toggle("collapsed");
+  }
+}
+
 function toggleTheme() {
   var current = document.documentElement.getAttribute("data-theme");
   var next = current === "dark" ? "light" : "dark";
