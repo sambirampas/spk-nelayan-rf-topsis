@@ -1,6 +1,6 @@
 /* ========================================
    app.js — Logika aplikasi utama
-   State management + localStorage + CSV Import/Export + RF Config + TOPSIS Export
+   State management + localStorage + CSV Import/Export + RF Config + TOPSIS Export + PNG Chart Download
    ======================================== */
 
 "use strict";
@@ -173,6 +173,275 @@ function showToast(msg, type) {
     toast.style.transform = "translateX(100%)";
     setTimeout(function () { toast.remove(); }, 200);
   }, 3000);
+}
+
+/* ===== EKSPOR GAMBAR PNG (CANVAS 2X) ===== */
+function drawRoundRect(ctx, x, y, w, h, r) {
+  var radius = Math.min(r, w / 2, h / 2);
+  if (radius < 0) radius = 0;
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function triggerCanvasDownload(canvas, filename) {
+  var a = document.createElement("a");
+  a.download = filename;
+  a.href = canvas.toDataURL("image/png");
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function downloadWeightsChartPNG() {
+  var weightsData = [];
+  for (var i = 0; i < RF.FITUR_LIST.length; i++) {
+    weightsData.push({
+      label: RF.FITUR_LABEL[RF.FITUR_LIST[i]],
+      value: state.topsisWeights[RF.FITUR_LIST[i]] || 0,
+      isBenefit: TOPSIS.BENEFIT_CRITERIA.indexOf(RF.FITUR_LIST[i]) !== -1
+    });
+  }
+  weightsData.sort(function (a, b) { return b.value - a.value; });
+  var maxW = 0;
+  for (var i = 0; i < weightsData.length; i++) if (weightsData[i].value > maxW) maxW = weightsData[i].value;
+
+  var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  var bgColor = isDark ? "#0d1f22" : "#ffffff";
+  var borderColor = isDark ? "rgba(255,255,255,0.12)" : "#e2e8f0";
+  var textColor = isDark ? "#f1f5f9" : "#0f172a";
+  var mutedColor = isDark ? "#94a3b8" : "#64748b";
+  var trackColor = isDark ? "#1a2f33" : "#f1f5f9";
+  var benefitColor = "#10b981";
+  var costColor = "#dc4c3e";
+
+  var scale = 2;
+  var width = 1000;
+  var rowHeight = 42;
+  var headerHeight = 96;
+  var footerHeight = 56;
+  var height = headerHeight + weightsData.length * rowHeight + footerHeight;
+
+  var canvas = document.createElement("canvas");
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  var ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+
+  // Background
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, width, height);
+
+  // Outer border
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 1.5;
+  drawRoundRect(ctx, 12, 12, width - 24, height - 24, 12);
+  ctx.stroke();
+
+  // Header
+  ctx.fillStyle = textColor;
+  ctx.font = "bold 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("Bobot Kriteria TOPSIS", 36, 50);
+
+  ctx.fillStyle = mutedColor;
+  ctx.font = "13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  var subtitle = state.rfMetrics
+    ? "Bersumber dari Feature Importance Random Forest (data-driven) • Seed: " + state.rfMetrics.seed
+    : "Bersumber dari default pakar (RF belum dilatih)";
+  ctx.fillText(subtitle, 36, 72);
+
+  // Divider
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(36, 86);
+  ctx.lineTo(width - 36, 86);
+  ctx.stroke();
+
+  // Bars
+  var labelWidth = 210;
+  var valueWidth = 80;
+  var barStartX = 36 + labelWidth + 16;
+  var barMaxW = width - barStartX - valueWidth - 36;
+  var barH = 24;
+
+  for (var i = 0; i < weightsData.length; i++) {
+    var item = weightsData[i];
+    var y = headerHeight + 12 + i * rowHeight;
+
+    // Label
+    ctx.fillStyle = mutedColor;
+    ctx.font = "13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(item.label, 36 + labelWidth, y + 17);
+
+    // Track
+    ctx.fillStyle = trackColor;
+    drawRoundRect(ctx, barStartX, y, barMaxW, barH, 5);
+    ctx.fill();
+
+    // Fill
+    var fillW = maxW > 0 ? Math.max(4, (item.value / maxW) * barMaxW) : 0;
+    if (fillW > 0) {
+      ctx.fillStyle = item.isBenefit ? benefitColor : costColor;
+      drawRoundRect(ctx, barStartX, y, fillW, barH, 5);
+      ctx.fill();
+    }
+
+    // Percentage
+    ctx.fillStyle = textColor;
+    ctx.font = "bold 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(formatPercent(item.value, 2), width - 36, y + 17);
+  }
+
+  // Legend
+  var legendY = height - 34;
+  ctx.fillStyle = benefitColor;
+  drawRoundRect(ctx, 36, legendY - 10, 12, 12, 3);
+  ctx.fill();
+  ctx.fillStyle = textColor;
+  ctx.font = "12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("Benefit", 54, legendY);
+
+  ctx.fillStyle = costColor;
+  drawRoundRect(ctx, 118, legendY - 10, 12, 12, 3);
+  ctx.fill();
+  ctx.fillStyle = textColor;
+  ctx.fillText("Cost", 136, legendY);
+
+  ctx.fillStyle = mutedColor;
+  ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText("SPK Hybrid RF-TOPSIS • Bantuan Nelayan 3T NTT", width - 36, legendY);
+
+  triggerCanvasDownload(canvas, "bobot_kriteria_topsis.png");
+  showToast("Grafik Bobot Kriteria TOPSIS berhasil diunduh (PNG)!", "success");
+}
+
+function downloadTop3PodiumPNG() {
+  if (state.topsisResults.length === 0) {
+    showToast("Belum ada data Top 3 untuk diunduh", "error");
+    return;
+  }
+  var top3 = state.topsisResults.slice(0, 3);
+  var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  var bgColor = isDark ? "#0d1f22" : "#ffffff";
+  var borderColor = isDark ? "rgba(255,255,255,0.12)" : "#e2e8f0";
+  var textColor = isDark ? "#f1f5f9" : "#0f172a";
+  var mutedColor = isDark ? "#94a3b8" : "#64748b";
+
+  var scale = 2;
+  var width = 1000;
+  var height = 340;
+
+  var canvas = document.createElement("canvas");
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  var ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+
+  // Background
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, width, height);
+
+  // Outer border
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 1.5;
+  drawRoundRect(ctx, 12, 12, width - 24, height - 24, 12);
+  ctx.stroke();
+
+  // Header
+  ctx.fillStyle = textColor;
+  ctx.font = "bold 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("Top 3 Prioritas Tertinggi", 36, 52);
+
+  ctx.fillStyle = mutedColor;
+  ctx.font = "12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText("SPK Hybrid RF-TOPSIS • Bantuan Nelayan 3T NTT", width - 36, 52);
+
+  // Divider
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(36, 68);
+  ctx.lineTo(width - 36, 68);
+  ctx.stroke();
+
+  // Podium Cards
+  var cardGap = 18;
+  var totalW = width - 72;
+  var cardW = (totalW - cardGap * (top3.length - 1)) / top3.length;
+  var cardH = 216;
+  var cardY = 86;
+
+  var palettes = [
+    ["#f59e0b", "#d97706"], // Gold (#1)
+    ["#94a3b8", "#64748b"], // Silver (#2)
+    ["#ea7c3c", "#c25725"], // Bronze (#3)
+  ];
+  var medals = ["👑", "🥈", "🥉"];
+
+  for (var i = 0; i < top3.length; i++) {
+    var r = top3[i];
+    var cardX = 36 + i * (cardW + cardGap);
+
+    var grad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
+    grad.addColorStop(0, palettes[i][0]);
+    grad.addColorStop(1, palettes[i][1]);
+
+    ctx.fillStyle = grad;
+    drawRoundRect(ctx, cardX, cardY, cardW, cardH, 12);
+    ctx.fill();
+
+    var cx = cardX + cardW / 2;
+    ctx.textAlign = "center";
+
+    // Medal emoji
+    ctx.font = "28px 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(medals[i], cx, cardY + 50);
+
+    // Rank label
+    ctx.font = "600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.fillText("Peringkat #" + r.rank, cx, cardY + 78);
+
+    // Name
+    ctx.font = "bold 18px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(r.nama, cx, cardY + 106, cardW - 24);
+
+    // Kabupaten
+    ctx.font = "13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    ctx.fillText(r.kabupaten, cx, cardY + 128);
+
+    // Ci Score
+    ctx.font = "bold 28px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(r.ci.toFixed(3), cx, cardY + 174);
+
+    // Ci label
+    ctx.font = "12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.fillText("Ci score", cx, cardY + 194);
+  }
+
+  triggerCanvasDownload(canvas, "top3_prioritas_topsis.png");
+  showToast("Gambar Top 3 Prioritas Tertinggi berhasil diunduh (PNG)!", "success");
 }
 
 /* ===== EKSPOR & IMPOR CSV ===== */
@@ -383,6 +652,8 @@ window.deleteNelayan = deleteNelayan;
 window.resetData = resetData;
 window.exportCSV = exportCSV;
 window.exportTopsisCSV = exportTopsisCSV;
+window.downloadWeightsChartPNG = downloadWeightsChartPNG;
+window.downloadTop3PodiumPNG = downloadTop3PodiumPNG;
 window.triggerImportCSV = triggerImportCSV;
 window.handleImportCSV = handleImportCSV;
 window.trainRF = trainRF;
@@ -740,8 +1011,8 @@ function renderRanking() {
   }
   var html = '<div class="page-header"><div><div class="page-title">' + iconTrophy() + ' Perankingan TOPSIS</div><div class="page-subtitle">Tahap 2: Rank prioritas penerima bantuan berdasarkan skor kedekatan Ci</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn" onclick="exportTopsisCSV()" title="Unduh seluruh hasil ranking lengkap dengan nilai Ci, di+, di-, dan probabilitas RF">⬇ Ekspor Ranking CSV</button><button class="btn btn-primary btn-lg" onclick="runTOPSISAction()">Hitung Ulang TOPSIS</button></div></div>';
   html += '<div class="card"><div class="card-header"><div class="card-title">' + iconList() + ' Konfigurasi Kuota Bantuan</div></div><div class="card-body"><div class="slider-container"><div class="slider-header"><span class="slider-label">Kuota Penerima Bantuan</span><span class="slider-value">' + state.topsisQuota + ' nelayan</span></div><input type="range" min="5" max="' + Math.max(10, results.length) + '" step="1" value="' + state.topsisQuota + '" onchange="state.topsisQuota=parseInt(this.value);render();"></div></div></div>';
-  html += '<div class="card"><div class="card-header"><div class="card-title">' + iconTrend() + ' Bobot Kriteria TOPSIS</div><div class="card-desc">' + (state.rfMetrics ? "Bersumber dari Feature Importance Random Forest (data-driven)" : "Bersumber dari default pakar (RF belum dilatih)") + '</div></div><div class="card-body"><div class="chart-bar-horizontal">' + weightBars + '</div><div style="display:flex;gap:16px;margin-top:12px;font-size:10px;"><span style="display:flex;align-items:center;gap:6px;"><span style="width:10px;height:10px;background:oklch(0.65 0.16 165);border-radius:2px;"></span>Benefit</span><span style="display:flex;align-items:center;gap:6px;"><span style="width:10px;height:10px;background:oklch(0.6 0.18 30);border-radius:2px;"></span>Cost</span></div></div></div>';
-  html += '<div class="card"><div class="card-header"><div class="card-title">Top 3 Prioritas Tertinggi</div></div><div class="card-body"><div class="podium">' + podiumHtml + '</div></div></div>';
+  html += '<div class="card"><div class="card-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;"><div><div class="card-title">' + iconTrend() + ' Bobot Kriteria TOPSIS</div><div class="card-desc">' + (state.rfMetrics ? "Bersumber dari Feature Importance Random Forest (data-driven)" : "Bersumber dari default pakar (RF belum dilatih)") + '</div></div><button class="btn btn-sm" onclick="downloadWeightsChartPNG()" title="Unduh grafik sebagai gambar PNG">⬇ Unduh PNG</button></div><div class="card-body"><div class="chart-bar-horizontal">' + weightBars + '</div><div style="display:flex;gap:16px;margin-top:12px;font-size:10px;"><span style="display:flex;align-items:center;gap:6px;"><span style="width:10px;height:10px;background:oklch(0.65 0.16 165);border-radius:2px;"></span>Benefit</span><span style="display:flex;align-items:center;gap:6px;"><span style="width:10px;height:10px;background:oklch(0.6 0.18 30);border-radius:2px;"></span>Cost</span></div></div></div>';
+  html += '<div class="card"><div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;"><div class="card-title">Top 3 Prioritas Tertinggi</div><button class="btn btn-sm" onclick="downloadTop3PodiumPNG()" title="Unduh podium Top 3 sebagai gambar PNG">⬇ Unduh PNG</button></div><div class="card-body"><div class="podium">' + podiumHtml + '</div></div></div>';
   html += '<div class="card"><div class="card-header"><div class="card-title">' + iconList() + ' Hasil Perankingan (' + topResults.length + ' dari ' + results.length + ')</div><div class="card-desc">Diurutkan berdasarkan skor Ci (Closeness Coefficient)</div></div><div class="table-wrapper"><table><thead><tr><th>Rank</th><th>Nama</th><th class="hide-mobile">Kabupaten</th><th class="hide-mobile">3T</th><th class="text-right hide-mobile">Pendapatan</th><th class="text-right hide-mobile">Tangkapan</th><th class="text-center hide-mobile">Tanggungan</th><th class="text-right">Ci</th></tr></thead><tbody>' + tableHtml + '</tbody></table></div></div>';
   return html;
 }
