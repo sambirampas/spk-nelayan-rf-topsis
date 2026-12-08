@@ -1,6 +1,6 @@
 /* ========================================
    app.js — Logika aplikasi utama
-   State management + localStorage + CSV Import/Export + RF Config + TOPSIS Export + PNG Chart Download + Responsive Sidebar + Custom Pop-up Cards
+   State management + localStorage + CSV Import/Export + RF Config + TOPSIS Export + PNG Chart Download (RF & TOPSIS) + Responsive Sidebar + Custom Pop-up Cards
    ======================================== */
 
 "use strict";
@@ -251,6 +251,262 @@ function triggerCanvasDownload(canvas, filename) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+}
+
+function downloadConfusionMatrixPNG() {
+  if (!state.rfMetrics) {
+    showToast("Model RF belum dilatih", "error");
+    return;
+  }
+  var m = state.rfMetrics;
+  var cm = m.confusionMatrix;
+  var cmTotal = cm.tp + cm.fp + cm.tn + cm.fn;
+
+  var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  var bgColor = isDark ? "#0d1f22" : "#ffffff";
+  var borderColor = isDark ? "rgba(255,255,255,0.12)" : "#e2e8f0";
+  var textColor = isDark ? "#f1f5f9" : "#0f172a";
+  var mutedColor = isDark ? "#94a3b8" : "#64748b";
+  var primaryColor = isDark ? "#2dd4bf" : "#0d7482";
+
+  var scale = 2;
+  var width = 1000;
+  var height = 500;
+
+  var canvas = document.createElement("canvas");
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  var ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+
+  // Background & border
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 1.5;
+  drawRoundRect(ctx, 12, 12, width - 24, height - 24, 12);
+  ctx.stroke();
+
+  // Header
+  ctx.fillStyle = textColor;
+  ctx.font = "bold 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("Confusion Matrix — Random Forest", 36, 50);
+
+  ctx.fillStyle = mutedColor;
+  ctx.font = "13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.fillText("Evaluasi pada test set (" + m.testSize + " data) • Train: " + m.trainSize + " data • Seed: " + m.seed, 36, 72);
+
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(36, 86);
+  ctx.lineTo(width - 36, 86);
+  ctx.stroke();
+
+  // Matrix layout (left side)
+  var cellW = 175;
+  var cellH = 148;
+  var gap = 12;
+  var startX = 165;
+  var startY = 132;
+
+  // Column headers
+  ctx.fillStyle = mutedColor;
+  ctx.font = "600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Prediksi: Layak", startX + cellW / 2, startY - 14);
+  ctx.fillText("Prediksi: Tidak Layak", startX + cellW + gap + cellW / 2, startY - 14);
+
+  // Row axis labels
+  ctx.fillStyle = textColor;
+  ctx.font = "600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText("Aktual: Layak", startX - 18, startY + cellH / 2 + 5);
+  ctx.fillText("Aktual: Tidak Layak", startX - 18, startY + cellH + gap + cellH / 2 + 5);
+
+  var cells = [
+    { x: startX, y: startY, val: cm.tp, label: "True Positive", color: "#059669" },
+    { x: startX + cellW + gap, y: startY, val: cm.fn, label: "False Negative", color: "#dc4c3e" },
+    { x: startX, y: startY + cellH + gap, val: cm.fp, label: "False Positive", color: "#c48b0c" },
+    { x: startX + cellW + gap, y: startY + cellH + gap, val: cm.tn, label: "True Negative", color: "#0d7482" },
+  ];
+
+  for (var i = 0; i < cells.length; i++) {
+    var c = cells[i];
+    ctx.fillStyle = c.color;
+    drawRoundRect(ctx, c.x, c.y, cellW, cellH, 10);
+    ctx.fill();
+
+    var cx = c.x + cellW / 2;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 36px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillText(String(c.val), cx, c.y + cellH / 2 - 2);
+
+    ctx.font = "600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
+    ctx.fillText(c.label, cx, c.y + cellH / 2 + 24);
+
+    var pctStr = (cmTotal > 0 ? (c.val / cmTotal * 100).toFixed(1) : "0.0") + "%";
+    ctx.font = "12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,0.82)";
+    ctx.fillText(pctStr, cx, c.y + cellH / 2 + 44);
+  }
+
+  // Right side: Accuracy summary
+  var rightCx = 760;
+  var rightCy = startY + cellH;
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = primaryColor;
+  ctx.font = "bold 52px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.fillText(formatPercent(m.accuracy, 1), rightCx, rightCy - 18);
+
+  ctx.fillStyle = mutedColor;
+  ctx.font = "14px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.fillText("Akurasi Model", rightCx, rightCy + 10);
+
+  // Target badge
+  var isPass = m.accuracy >= 0.8;
+  var badgeText = isPass ? "✓ Target ≥ 80% tercapai" : "✗ Target ≥ 80% belum tercapai";
+  var badgeW = 210;
+  var badgeH = 34;
+  ctx.fillStyle = isPass ? (isDark ? "rgba(16,185,129,0.2)" : "#d1fae5") : (isDark ? "rgba(245,158,11,0.2)" : "#fef3c7");
+  drawRoundRect(ctx, rightCx - badgeW / 2, rightCy + 28, badgeW, badgeH, 17);
+  ctx.fill();
+
+  ctx.fillStyle = isPass ? (isDark ? "#34d399" : "#047857") : (isDark ? "#fbbf24" : "#b45309");
+  ctx.font = "600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.fillText(badgeText, rightCx, rightCy + 50);
+
+  // Sub metrics (Precision, Recall, F1)
+  ctx.fillStyle = mutedColor;
+  ctx.font = "12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.fillText(
+    "Precision: " + formatPercent(m.precision, 1) + "  •  Recall: " + formatPercent(m.recall, 1) + "  •  F1: " + formatPercent(m.f1Score, 1),
+    rightCx,
+    rightCy + 92
+  );
+
+  // Footer
+  ctx.fillStyle = mutedColor;
+  ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText("SPK Hybrid RF-TOPSIS • Bantuan Nelayan 3T NTT", width - 36, height - 26);
+
+  triggerCanvasDownload(canvas, "confusion_matrix_rf.png");
+  showToast("Gambar Confusion Matrix berhasil diunduh (PNG)!", "success");
+}
+
+function downloadFeatureImportancePNG() {
+  if (!state.rfMetrics) {
+    showToast("Model RF belum dilatih", "error");
+    return;
+  }
+  var m = state.rfMetrics;
+  var fi = m.featureImportance;
+  var fiData = [];
+  for (var i = 0; i < RF.FITUR_LIST.length; i++) {
+    fiData.push({
+      fitur: RF.FITUR_LABEL[RF.FITUR_LIST[i]],
+      value: fi[RF.FITUR_LIST[i]] || 0
+    });
+  }
+  fiData.sort(function (a, b) { return b.value - a.value; });
+  var maxFi = 0;
+  for (var i = 0; i < fiData.length; i++) if (fiData[i].value > maxFi) maxFi = fiData[i].value;
+
+  var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  var bgColor = isDark ? "#0d1f22" : "#ffffff";
+  var borderColor = isDark ? "rgba(255,255,255,0.12)" : "#e2e8f0";
+  var textColor = isDark ? "#f1f5f9" : "#0f172a";
+  var mutedColor = isDark ? "#94a3b8" : "#64748b";
+  var trackColor = isDark ? "#1a2f33" : "#f1f5f9";
+  var fiColors = ["#0d7d8c", "#10b981", "#c4900a", "#dc4c3e", "#6366a8", "#20a4b8", "#34b37e", "#d97724"];
+
+  var scale = 2;
+  var width = 1000;
+  var rowHeight = 42;
+  var headerHeight = 96;
+  var footerHeight = 56;
+  var height = headerHeight + fiData.length * rowHeight + footerHeight;
+
+  var canvas = document.createElement("canvas");
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  var ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+
+  // Background & border
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 1.5;
+  drawRoundRect(ctx, 12, 12, width - 24, height - 24, 12);
+  ctx.stroke();
+
+  // Header
+  ctx.fillStyle = textColor;
+  ctx.font = "bold 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("Feature Importance (Data-Driven Weights)", 36, 50);
+
+  ctx.fillStyle = mutedColor;
+  ctx.font = "13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.fillText("Kontribusi setiap fitur terhadap pengurangan Gini impurity • Pohon: " + m.jumlahPohon + " • Seed: " + m.seed, 36, 72);
+
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(36, 86);
+  ctx.lineTo(width - 36, 86);
+  ctx.stroke();
+
+  // Bars
+  var labelWidth = 210;
+  var valueWidth = 80;
+  var barStartX = 36 + labelWidth + 16;
+  var barMaxW = width - barStartX - valueWidth - 36;
+  var barH = 24;
+
+  for (var i = 0; i < fiData.length; i++) {
+    var item = fiData[i];
+    var y = headerHeight + 12 + i * rowHeight;
+
+    ctx.fillStyle = mutedColor;
+    ctx.font = "13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(item.fitur, 36 + labelWidth, y + 17);
+
+    ctx.fillStyle = trackColor;
+    drawRoundRect(ctx, barStartX, y, barMaxW, barH, 5);
+    ctx.fill();
+
+    var fillW = maxFi > 0 ? Math.max(4, (item.value / maxFi) * barMaxW) : 0;
+    if (fillW > 0) {
+      ctx.fillStyle = fiColors[i % fiColors.length];
+      drawRoundRect(ctx, barStartX, y, fillW, barH, 5);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = textColor;
+    ctx.font = "bold 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(formatPercent(item.value, 2), width - 36, y + 17);
+  }
+
+  // Footer
+  ctx.fillStyle = mutedColor;
+  ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("Bobot objektif (data-driven) hasil pelatihan model Random Forest", 36, height - 30);
+
+  ctx.textAlign = "right";
+  ctx.fillText("SPK Hybrid RF-TOPSIS • Bantuan Nelayan 3T NTT", width - 36, height - 30);
+
+  triggerCanvasDownload(canvas, "feature_importance_rf.png");
+  showToast("Grafik Feature Importance berhasil diunduh (PNG)!", "success");
 }
 
 function downloadWeightsChartPNG() {
@@ -685,6 +941,8 @@ window.resetData = resetData;
 window.executeResetData = executeResetData;
 window.exportCSV = exportCSV;
 window.exportTopsisCSV = exportTopsisCSV;
+window.downloadConfusionMatrixPNG = downloadConfusionMatrixPNG;
+window.downloadFeatureImportancePNG = downloadFeatureImportancePNG;
 window.downloadWeightsChartPNG = downloadWeightsChartPNG;
 window.downloadTop3PodiumPNG = downloadTop3PodiumPNG;
 window.triggerImportCSV = triggerImportCSV;
@@ -1064,8 +1322,8 @@ function renderKlasifikasi() {
   var html = '<div class="page-header"><div><div class="page-title">' + iconBrain() + ' Klasifikasi Random Forest</div><div class="page-subtitle">Tahap 1: Klasifikasi kelayakan nelayan secara otomatis</div></div><button class="btn btn-primary btn-lg" onclick="trainRF()">' + iconPlay() + ' Latih Ulang Model</button></div>';
   html += renderRFConfigCard();
   html += '<div class="stats-grid">' + metricBox("Accuracy", m.accuracy, "var(--success)", m.accuracy >= 0.8) + metricBox("Precision", m.precision, "var(--primary)") + metricBox("Recall", m.recall, "var(--warning)") + metricBox("F1-Score", m.f1Score, "var(--danger)") + '</div>';
-  html += '<div class="card"><div class="card-header"><div class="card-title">' + iconTarget() + ' Confusion Matrix</div><div class="card-desc">Evaluasi pada test set (' + m.testSize + ' data) • Train: ' + m.trainSize + ' data • Seed: ' + m.seed + '</div></div><div class="card-body"><div class="grid-2" style="align-items:center;"><div class="cm-grid"><div></div><div class="cm-header">Prediksi: Layak</div><div class="cm-header">Prediksi: Tidak Layak</div><div class="cm-axis">Aktual: Layak</div><div class="cm-cell cm-tp"><div class="cm-value">' + cm.tp + '</div><div class="cm-label">True Positive</div><div class="cm-pct">' + (cmTotal > 0 ? (cm.tp / cmTotal * 100).toFixed(1) : 0) + '%</div></div><div class="cm-cell cm-fn"><div class="cm-value">' + cm.fn + '</div><div class="cm-label">False Negative</div><div class="cm-pct">' + (cmTotal > 0 ? (cm.fn / cmTotal * 100).toFixed(1) : 0) + '%</div></div><div class="cm-axis">Aktual: Tidak Layak</div><div class="cm-cell cm-fp"><div class="cm-value">' + cm.fp + '</div><div class="cm-label">False Positive</div><div class="cm-pct">' + (cmTotal > 0 ? (cm.fp / cmTotal * 100).toFixed(1) : 0) + '%</div></div><div class="cm-cell cm-tn"><div class="cm-value">' + cm.tn + '</div><div class="cm-label">True Negative</div><div class="cm-pct">' + (cmTotal > 0 ? (cm.tn / cmTotal * 100).toFixed(1) : 0) + '%</div></div></div><div style="text-align:center;"><div style="font-size:36px;font-weight:700;color:var(--primary);">' + formatPercent(m.accuracy, 1) + '</div><div style="font-size:12px;color:var(--muted-fg);">Akurasi Model</div><div style="margin-top:12px;"><span class="badge ' + (m.accuracy >= 0.8 ? "badge-success" : "badge-warning") + '" style="padding:6px 12px;">' + (m.accuracy >= 0.8 ? "✓ Target ≥ 80% tercapai" : "✗ Target ≥ 80% belum tercapai") + '</span></div></div></div></div></div>';
-  html += '<div class="card"><div class="card-header"><div class="card-title">' + iconTrend() + ' Feature Importance (Data-Driven Weights)</div><div class="card-desc">Kontribusi setiap fitur terhadap pengurangan Gini impurity — akan digunakan sebagai bobot objektif TOPSIS</div></div><div class="card-body"><div class="chart-bar-horizontal">' + fiBars + '</div><div class="info-box">' + iconInfo() + '<span>Bobot ini bersifat <strong>objektif (data-driven)</strong> karena diturunkan langsung dari kontribusi setiap fitur dalam model Random Forest. Berbeda dengan AHP/SAW konvensional yang bergantung penilaian subjektif pakar, bobot RF mencerminkan pola historis dari data DKP & BPS yang sebenarnya.</span></div></div></div>';
+  html += '<div class="card"><div class="card-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;"><div><div class="card-title">' + iconTarget() + ' Confusion Matrix</div><div class="card-desc">Evaluasi pada test set (' + m.testSize + ' data) • Train: ' + m.trainSize + ' data • Seed: ' + m.seed + '</div></div><button class="btn btn-sm" onclick="downloadConfusionMatrixPNG()" title="Unduh Confusion Matrix sebagai gambar PNG">⬇ Unduh PNG</button></div><div class="card-body"><div class="grid-2" style="align-items:center;"><div class="cm-grid"><div></div><div class="cm-header">Prediksi: Layak</div><div class="cm-header">Prediksi: Tidak Layak</div><div class="cm-axis">Aktual: Layak</div><div class="cm-cell cm-tp"><div class="cm-value">' + cm.tp + '</div><div class="cm-label">True Positive</div><div class="cm-pct">' + (cmTotal > 0 ? (cm.tp / cmTotal * 100).toFixed(1) : 0) + '%</div></div><div class="cm-cell cm-fn"><div class="cm-value">' + cm.fn + '</div><div class="cm-label">False Negative</div><div class="cm-pct">' + (cmTotal > 0 ? (cm.fn / cmTotal * 100).toFixed(1) : 0) + '%</div></div><div class="cm-axis">Aktual: Tidak Layak</div><div class="cm-cell cm-fp"><div class="cm-value">' + cm.fp + '</div><div class="cm-label">False Positive</div><div class="cm-pct">' + (cmTotal > 0 ? (cm.fp / cmTotal * 100).toFixed(1) : 0) + '%</div></div><div class="cm-cell cm-tn"><div class="cm-value">' + cm.tn + '</div><div class="cm-label">True Negative</div><div class="cm-pct">' + (cmTotal > 0 ? (cm.tn / cmTotal * 100).toFixed(1) : 0) + '%</div></div></div><div style="text-align:center;"><div style="font-size:36px;font-weight:700;color:var(--primary);">' + formatPercent(m.accuracy, 1) + '</div><div style="font-size:12px;color:var(--muted-fg);">Akurasi Model</div><div style="margin-top:12px;"><span class="badge ' + (m.accuracy >= 0.8 ? "badge-success" : "badge-warning") + '" style="padding:6px 12px;">' + (m.accuracy >= 0.8 ? "✓ Target ≥ 80% tercapai" : "✗ Target ≥ 80% belum tercapai") + '</span></div></div></div></div></div>';
+  html += '<div class="card"><div class="card-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;"><div><div class="card-title">' + iconTrend() + ' Feature Importance (Data-Driven Weights)</div><div class="card-desc">Kontribusi setiap fitur terhadap pengurangan Gini impurity — akan digunakan sebagai bobot objektif TOPSIS</div></div><button class="btn btn-sm" onclick="downloadFeatureImportancePNG()" title="Unduh grafik Feature Importance sebagai gambar PNG">⬇ Unduh PNG</button></div><div class="card-body"><div class="chart-bar-horizontal">' + fiBars + '</div><div class="info-box">' + iconInfo() + '<span>Bobot ini bersifat <strong>objektif (data-driven)</strong> karena diturunkan langsung dari kontribusi setiap fitur dalam model Random Forest. Berbeda dengan AHP/SAW konvensional yang bergantung penilaian subjektif pakar, bobot RF mencerminkan pola historis dari data DKP & BPS yang sebenarnya.</span></div></div></div>';
   return html;
 }
 
