@@ -1,6 +1,6 @@
 /* ========================================
    app.js — Logika aplikasi utama
-   State management + localStorage + CSV Import/Export + RF Config + TOPSIS Export + PNG Chart Download
+   State management + localStorage + CSV Import/Export + RF Config + TOPSIS Export + PNG Chart Download + Responsive Sidebar
    ======================================== */
 
 "use strict";
@@ -125,10 +125,27 @@ function init() {
       });
     }
 
-    document.getElementById("menuToggle").addEventListener("click", toggleSidebar);
-    document.getElementById("themeToggle").addEventListener("click", toggleTheme);
-    document.getElementById("modalBackdrop").addEventListener("click", function (e) {
-      if (e.target.id === "modalBackdrop") closeModal();
+    var menuBtn = document.getElementById("menuToggle");
+    if (menuBtn) menuBtn.addEventListener("click", toggleSidebar);
+
+    var themeBtn = document.getElementById("themeToggle");
+    if (themeBtn) themeBtn.addEventListener("click", toggleTheme);
+
+    var modalBg = document.getElementById("modalBackdrop");
+    if (modalBg) {
+      modalBg.addEventListener("click", function (e) {
+        if (e.target.id === "modalBackdrop") closeModal();
+      });
+    }
+
+    // Rapikan state sidebar saat ukuran layar berubah
+    window.addEventListener("resize", function () {
+      var sidebar = document.getElementById("sidebar");
+      var backdrop = document.getElementById("sidebarBackdrop");
+      if (window.innerWidth > 900) {
+        if (sidebar) sidebar.classList.remove("open");
+        if (backdrop) backdrop.classList.remove("show");
+      }
     });
 
     render();
@@ -148,7 +165,8 @@ function setView(view) {
   }
   var titles = { dashboard: "Dashboard", data: "Data Nelayan", klasifikasi: "Klasifikasi Random Forest", ranking: "Perankingan TOPSIS", laporan: "Laporan Distribusi" };
   document.getElementById("viewTitle").textContent = titles[view];
-  document.getElementById("sidebar").classList.remove("open");
+  var sidebar = document.getElementById("sidebar");
+  if (sidebar) sidebar.classList.remove("open");
   var backdrop = document.getElementById("sidebarBackdrop");
   if (backdrop) backdrop.classList.remove("show");
   render();
@@ -157,12 +175,20 @@ function setView(view) {
 function toggleSidebar() {
   var sidebar = document.getElementById("sidebar");
   var backdrop = document.getElementById("sidebarBackdrop");
+  if (!sidebar) return;
   if (window.innerWidth <= 900) {
     var isOpen = sidebar.classList.toggle("open");
     if (backdrop) backdrop.classList.toggle("show", isOpen);
   } else {
     sidebar.classList.toggle("collapsed");
   }
+}
+
+function toggleTheme() {
+  var current = document.documentElement.getAttribute("data-theme");
+  var next = current === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  try { localStorage.setItem("spk-theme", next); } catch (e) {}
 }
 
 function closeModal() { document.getElementById("modalBackdrop").style.display = "none"; }
@@ -242,17 +268,14 @@ function downloadWeightsChartPNG() {
   var ctx = canvas.getContext("2d");
   ctx.scale(scale, scale);
 
-  // Background
   ctx.fillStyle = bgColor;
   ctx.fillRect(0, 0, width, height);
 
-  // Outer border
   ctx.strokeStyle = borderColor;
   ctx.lineWidth = 1.5;
   drawRoundRect(ctx, 12, 12, width - 24, height - 24, 12);
   ctx.stroke();
 
-  // Header
   ctx.fillStyle = textColor;
   ctx.font = "bold 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
   ctx.textAlign = "left";
@@ -265,7 +288,6 @@ function downloadWeightsChartPNG() {
     : "Bersumber dari default pakar (RF belum dilatih)";
   ctx.fillText(subtitle, 36, 72);
 
-  // Divider
   ctx.strokeStyle = borderColor;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -273,7 +295,6 @@ function downloadWeightsChartPNG() {
   ctx.lineTo(width - 36, 86);
   ctx.stroke();
 
-  // Bars
   var labelWidth = 210;
   var valueWidth = 80;
   var barStartX = 36 + labelWidth + 16;
@@ -284,18 +305,15 @@ function downloadWeightsChartPNG() {
     var item = weightsData[i];
     var y = headerHeight + 12 + i * rowHeight;
 
-    // Label
     ctx.fillStyle = mutedColor;
     ctx.font = "13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
     ctx.textAlign = "right";
     ctx.fillText(item.label, 36 + labelWidth, y + 17);
 
-    // Track
     ctx.fillStyle = trackColor;
     drawRoundRect(ctx, barStartX, y, barMaxW, barH, 5);
     ctx.fill();
 
-    // Fill
     var fillW = maxW > 0 ? Math.max(4, (item.value / maxW) * barMaxW) : 0;
     if (fillW > 0) {
       ctx.fillStyle = item.isBenefit ? benefitColor : costColor;
@@ -303,14 +321,12 @@ function downloadWeightsChartPNG() {
       ctx.fill();
     }
 
-    // Percentage
     ctx.fillStyle = textColor;
     ctx.font = "bold 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
     ctx.textAlign = "right";
     ctx.fillText(formatPercent(item.value, 2), width - 36, y + 17);
   }
 
-  // Legend
   var legendY = height - 34;
   ctx.fillStyle = benefitColor;
   drawRoundRect(ctx, 36, legendY - 10, 12, 12, 3);
@@ -357,17 +373,14 @@ function downloadTop3PodiumPNG() {
   var ctx = canvas.getContext("2d");
   ctx.scale(scale, scale);
 
-  // Background
   ctx.fillStyle = bgColor;
   ctx.fillRect(0, 0, width, height);
 
-  // Outer border
   ctx.strokeStyle = borderColor;
   ctx.lineWidth = 1.5;
   drawRoundRect(ctx, 12, 12, width - 24, height - 24, 12);
   ctx.stroke();
 
-  // Header
   ctx.fillStyle = textColor;
   ctx.font = "bold 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
   ctx.textAlign = "left";
@@ -378,7 +391,6 @@ function downloadTop3PodiumPNG() {
   ctx.textAlign = "right";
   ctx.fillText("SPK Hybrid RF-TOPSIS • Bantuan Nelayan 3T NTT", width - 36, 52);
 
-  // Divider
   ctx.strokeStyle = borderColor;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -386,7 +398,6 @@ function downloadTop3PodiumPNG() {
   ctx.lineTo(width - 36, 68);
   ctx.stroke();
 
-  // Podium Cards
   var cardGap = 18;
   var totalW = width - 72;
   var cardW = (totalW - cardGap * (top3.length - 1)) / top3.length;
@@ -394,9 +405,9 @@ function downloadTop3PodiumPNG() {
   var cardY = 86;
 
   var palettes = [
-    ["#f59e0b", "#d97706"], // Gold (#1)
-    ["#94a3b8", "#64748b"], // Silver (#2)
-    ["#ea7c3c", "#c25725"], // Bronze (#3)
+    ["#f59e0b", "#d97706"],
+    ["#94a3b8", "#64748b"],
+    ["#ea7c3c", "#c25725"],
   ];
   var medals = ["👑", "🥈", "🥉"];
 
@@ -415,32 +426,26 @@ function downloadTop3PodiumPNG() {
     var cx = cardX + cardW / 2;
     ctx.textAlign = "center";
 
-    // Medal emoji
     ctx.font = "28px 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
     ctx.fillStyle = "#ffffff";
     ctx.fillText(medals[i], cx, cardY + 50);
 
-    // Rank label
     ctx.font = "600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
     ctx.fillStyle = "rgba(255,255,255,0.9)";
     ctx.fillText("Peringkat #" + r.rank, cx, cardY + 78);
 
-    // Name
     ctx.font = "bold 18px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
     ctx.fillStyle = "#ffffff";
     ctx.fillText(r.nama, cx, cardY + 106, cardW - 24);
 
-    // Kabupaten
     ctx.font = "13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
     ctx.fillStyle = "rgba(255,255,255,0.88)";
     ctx.fillText(r.kabupaten, cx, cardY + 128);
 
-    // Ci Score
     ctx.font = "bold 28px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
     ctx.fillStyle = "#ffffff";
     ctx.fillText(r.ci.toFixed(3), cx, cardY + 174);
 
-    // Ci label
     ctx.font = "12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
     ctx.fillStyle = "rgba(255,255,255,0.85)";
     ctx.fillText("Ci score", cx, cardY + 194);
@@ -920,7 +925,6 @@ function trainRF() {
     });
     state.rfModel = result.model; state.rfMetrics = result.metrics;
     state.rfPredictions = result.predictions; state.rfProbabilities = result.probabilities;
-    // Update TOPSIS weights dari RF feature importance
     var fi = result.metrics.featureImportance;
     var totalFi = 0;
     for (var i = 0; i < RF.FITUR_LIST.length; i++) totalFi += fi[RF.FITUR_LIST[i]];
